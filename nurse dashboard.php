@@ -1,0 +1,529 @@
+<?php
+session_start();
+require_once __DIR__ . '/db.php';
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['user_role'] ?? '') !== 'nurse') {
+    header('Location: index.html');
+    exit;
+}
+
+$nurseName = $_SESSION['user_name'] ?? 'Nurse';
+$nurseUserId = (int)$_SESSION['user_id'];
+
+// Get nurse staff ID
+$staffStmt = $pdo->prepare('SELECT id FROM staff WHERE user_id = ? AND staff_type = "nurse"');
+$staffStmt->execute([$nurseUserId]);
+$nurseStaffId = (int)$staffStmt->fetchColumn();
+
+$nurseInitials = '';
+$nameParts = explode(' ', $nurseName);
+if (count($nameParts) >= 2) {
+    $nurseInitials = strtoupper($nameParts[0][0] . $nameParts[1][0]);
+} else {
+    $nurseInitials = strtoupper(substr($nurseName, 0, 2));
+}
+
+// ==================== DATABASE QUERIES ====================
+
+// 1. TODAY'S SCHEDULE - Appointments for patients in nurse's care
+$scheduleStmt = $pdo->prepare(
+    'SELECT a.*, p.full_name AS patient_name, adm.room_id, r.room_number
+     FROM appointments a
+     JOIN patients p ON p.id = a.patient_id
+     LEFT JOIN admissions adm ON adm.patient_id = p.id AND adm.status = "admitted"
+     LEFT JOIN rooms r ON r.id = adm.room_id
+     WHERE DATE(a.scheduled_at) = CURDATE()
+       AND (adm.attending_staff_id = ? OR a.nurse_id = ? OR a.doctor_id IN (SELECT id FROM staff WHERE user_id = ?))
+     ORDER BY a.scheduled_at ASC
+     LIMIT 8'
+);
+$scheduleStmt->execute([$nurseStaffId, $nurseStaffId, $nurseUserId]);
+$scheduleRows = $scheduleStmt->fetchAll();
+
+// 2. MY PATIENTS - Patients assigned to this nurse
+$patientsStmt = $pdo->prepare(
+    'SELECT p.*, adm.room_id, r.room_number, adm.admitted_at
+     FROM patients p
+     JOIN admissions adm ON adm.patient_id = p.id AND adm.status = "admitted"
+     LEFT JOIN rooms r ON r.id = adm.room_id
+     WHERE adm.attending_staff_id = ?
+     ORDER BY adm.admitted_at DESC'
+);
+$patientsStmt->execute([$nurseStaffId]);
+$myPatients = $patientsStmt->fetchAll();
+
+// 3. PATIENT OVERVIEW - Counts by care_status for nurse's patients
+$overviewStmt = $pdo->prepare(
+    'SELECT p.care_status, COUNT(*) AS cnt
+     FROM patients p
+     JOIN admissions adm ON adm.patient_id = p.id AND adm.status = "admitted"
+     WHERE adm.attending_staff_id = ?
+     GROUP BY p.care_status'
+);
+$overviewStmt->execute([$nurseStaffId]);
+$overviewCounts = ['Stable' => 0, 'Critical' => 0, 'Under Observation' => 0];
+foreach ($overviewStmt->fetchAll() as $row) {
+    $status = $row['care_status'];
+    if ($status === 'Stable' || $status === 'Recovering') $overviewCounts['Stable'] += (int)$row['cnt'];
+    elseif ($status === 'Critical' || $status === 'Admitted') $overviewCounts['Critical'] += (int)$row['cnt'];
+    else $overviewCounts['Under Observation'] += (int)$row['cnt'];
+}
+$overviewTotal = array_sum($overviewCounts);
+
+// 4. RECENT ALERTS - Notifications for this nurse
+$alertsStmt = $pdo->prepare(
+    'SELECT n.*, p.full_name AS patient_name, adm.room_id
+     FROM notifications n
+     LEFT JOIN patients p ON p.user_id = n.user_id
+     LEFT JOIN admissions adm ON adm.patient_id = p.id AND adm.status = "admitted"
+     WHERE n.user_id = ?
+     ORDER BY n.created_at DESC
+     LIMIT 5'
+);
+$alertsStmt->execute([$nurseUserId]);
+$alertsRows = $alertsStmt->fetchAll();
+
+// 5. UPCOMING MEDICATIONS - Pending medication administrations for nurse's patients
+$medsStmt = $pdo->prepare(
+    'SELECT ma.*, p.full_name AS patient_name, pi.medication_name, pi.dosage, adm.room_id
+     FROM medication_administrations ma
+     JOIN prescription_items pi ON pi.id = ma.prescription_item_id
+     JOIN prescriptions pr ON pr.id = pi.prescription_id
+     JOIN patients p ON p.id = pr.patient_id
+     LEFT JOIN admissions adm ON adm.patient_id = p.id AND adm.status = "admitted"
+     WHERE ma.administered_by = ?
+       AND ma.status = "pending"
+       AND ma.scheduled_at >= NOW()
+     ORDER BY ma.scheduled_at ASC
+     LIMIT 10'
+);
+$medsStmt->execute([$nurseStaffId]);
+$medsRows = $medsStmt->fetchAll();
+
+// 6. TASKS OVERVIEW - Nurse task board
+$tasksStmt = $pdo->prepare(
+ 'SELECT status, COUNT(*) AS cnt
+  FROM nurse_tasks
+  WHERE assigned_to = ?
+  GROUP BY status'
+);
+$tasksStmt->execute([$nurseUserId]);
+$tasksCounts = ['todo' => 0, 'in_progress' => 0, 'done' => 0];
+foreach ($tasksStmt->fetchAll() as $row) {
+    $tasksCounts[$row['status']] = (int)$row['cnt'];
+}
+$tasksTotal = array_sum($tasksCounts);
+$todayTasksStmt = $pdo->prepare(
+ "SELECT COUNT(*) FROM nurse_tasks
+  WHERE assigned_to = ? AND DATE(due_at) = CURDATE() AND status <> 'done'"
+);
+$todayTasksStmt->execute([$nurseUserId]);
+$todaysTasks = (int)$todayTasksStmt->fetchColumn();
+
+// 7. MESSAGES - Unread messages
+$unreadStmt = $pdo->prepare('SELECT COUNT(*) FROM messages WHERE recipient_id = ? AND read_at IS NULL');
+$unreadStmt->execute([$nurseUserId]);
+$unreadMessages = (int)$unreadStmt->fetchColumn();
+
+$messagesStmt = $pdo->prepare(
+    'SELECT m.*, s.full_name AS sender_name
+     FROM messages m
+     JOIN users s ON s.id = m.sender_id
+     WHERE m.recipient_id = ?
+     ORDER BY m.created_at DESC
+     LIMIT 5'
+);
+$messagesStmt->execute([$nurseUserId]);
+$messagesRows = $messagesStmt->fetchAll();
+
+// Summary stats
+$assignedPatients = count($myPatients);
+$medicationsDue = count($medsRows);
+?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#064a9b">
+  <title>Nurse Dashboard | HMS Hospital</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: #17243a;
+      background: #f5f7fb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --blue: #2874d6;
+      --blue-dark: #064a9b;
+      --muted: #78859a;
+      --line: #e8edf4;
+      --shadow: 0 3px 12px rgba(30, 55, 88, .055);
+    }
+
+    * { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; }
+    a { color: inherit; }
+    button { font: inherit; }
+
+    .app-shell { min-height: 100vh; display: grid; grid-template-columns: 202px minmax(0, 1fr); }
+
+    .main-content { min-width: 0; padding: 14px 16px 9px; }
+    .topbar { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 10px; }
+    .welcome-copy h1 { margin: 0; color: #0752ab; font-size: 18px; font-weight: 750; line-height: 1.25; }
+    .welcome-copy p { margin: 4px 0 0; color: #67758b; font-size: 11px; }
+    .wave { color: #e9aa31; }
+    .topbar-actions { display: flex; align-items: center; gap: 9px; }
+    .topbar-button { position: relative; width: 29px; height: 31px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; color: #34445c; background: transparent; cursor: pointer; }
+    .topbar-button:hover { color: var(--blue); background: #eaf1fa; }
+    .topbar-button svg { width: 18px; height: 18px; }
+    .notification-count { position: absolute; top: -1px; right: -2px; width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; color: #fff; background: #e83f50; font-size: 8px; font-weight: 700; }
+    .date-time { color: #49566b; font-size: 9px; white-space: nowrap; }
+    .menu-toggle { display: none; }
+    .notification-panel { position: absolute; z-index: 30; top: 58px; right: 18px; width: min(300px, calc(100vw - 32px)); padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 12px 30px rgba(25,45,70,.16); }
+    .notification-panel[hidden] { display: none; }
+    .notification-panel h2 { margin: 0 0 8px; font-size: 13px; }
+    .notification-panel p { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); color: #59667b; font-size: 10px; line-height: 1.4; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 10px; }
+    .summary-card { min-width: 0; min-height: 96px; display: flex; align-items: center; gap: 8px; padding: 12px 10px; border: 1px solid #edf1f6; border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
+    .summary-icon { width: 35px; height: 35px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; color: #2775cb; background: #e8f1ff; }
+    .summary-icon svg { width: 18px; height: 18px; }
+    .summary-info { min-width: 0; flex: 1; }
+    .summary-info h2 { margin: 1px 0 2px; color: #4a5669; font-size: 10px; font-weight: 550; line-height: 1.25; }
+    .summary-value { color: #18243a; font-size: 21px; font-weight: 750; line-height: 1.1; white-space: nowrap; }
+    .summary-link, .panel-link { display: inline-block; color: #3376ba; font-size: 9px; font-weight: 600; text-decoration: none; }
+    .summary-link { margin-top: 5px; }
+    .summary-link:hover, .panel-link:hover { text-decoration: underline; }
+
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; gap: 10px; }
+    .column { min-width: 0; display: grid; align-content: start; gap: 10px; }
+    .panel { min-width: 0; padding: 11px; border: 1px solid #edf1f6; border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .panel-title { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; color: #17243a; font-size: 10px; font-weight: 720; }
+    .panel-title svg { width: 14px; height: 14px; flex: 0 0 auto; color: #337bc6; }
+
+    .schedule-list { display: grid; }
+    .schedule-item { min-height: 43px; display: grid; grid-template-columns: 53px 10px minmax(0, 1fr); align-items: start; gap: 7px; padding: 6px 0; border-bottom: 1px solid #f0f2f6; }
+    .schedule-item:last-child { border-bottom: 0; }
+    .schedule-time { padding-top: 1px; color: #3376ba; font-size: 9px; font-weight: 700; white-space: nowrap; }
+    .timeline { position: relative; height: 100%; display: flex; justify-content: center; }
+    .timeline::before { position: absolute; top: 7px; bottom: -7px; width: 1px; background: #dce5ef; content: ""; }
+    .schedule-item:last-child .timeline::before { display: none; }
+    .timeline-dot { z-index: 1; width: 7px; height: 7px; margin-top: 4px; border: 2px solid #4f91dc; border-radius: 50%; background: #fff; }
+    .schedule-name { color: #263248; font-size: 9px; font-weight: 650; line-height: 1.3; }
+    .schedule-meta { margin-top: 3px; color: #738096; font-size: 9px; line-height: 1.3; }
+    .overview-content { min-height: 220px; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 7px 0; }
+    .donut { width: 116px; height: 116px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; }
+    .donut-inner { width: 72px; height: 72px; display: grid; align-content: center; justify-items: center; border-radius: 50%; background: #fff; }
+    .donut-inner strong { color: #1b2940; font-size: 23px; line-height: 1; }
+    .donut-inner span { margin-top: 3px; color: #778499; font-size: 9px; }
+    .legend { display: grid; gap: 13px; margin: 0; padding: 0; list-style: none; }
+    .legend li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 7px; color: #606d80; font-size: 9px; white-space: nowrap; }
+    .legend strong { color: #36445a; font-size: 10px; font-weight: 650; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .stable { background: #19986a; }
+    .critical { background: #e34850; }
+    .observation { background: #eda51c; }
+
+    .alert-list, .medication-list { display: grid; }
+    .alert-item { display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f0f2f6; }
+    .alert-item:last-child, .medication-item:last-child { border-bottom: 0; }
+    .alert-icon { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #317ac3; background: #eaf3ff; }
+    .alert-icon.urgent { color: #d94048; background: #ffeded; }
+    .alert-icon.medication { color: #d99320; background: #fff5e3; }
+    .alert-icon svg { width: 15px; height: 15px; }
+    .alert-copy strong, .medication-copy strong { display: block; color: #364256; font-size: 9px; font-weight: 650; line-height: 1.35; }
+    .alert-copy span, .medication-copy span { display: block; margin-top: 3px; color: #7b8798; font-size: 8px; line-height: 1.35; }
+    .alert-time, .medication-time { color: #8290a1; font-size: 8px; white-space: nowrap; }
+    .alert-time.urgent { color: #c35c62; }
+    .medication-item { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: start; gap: 7px; padding: 8px 0; border-bottom: 1px solid #f0f2f6; }
+    .medication-icon { width: 15px; height: 15px; color: #3376ba; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 5px 4px 8px; color: #758197; font-size: 8px; font-weight: 550; white-space: nowrap; }
+    td { padding: 7px 4px; border-top: 1px solid #f0f2f6; color: #364257; font-size: 8px; white-space: nowrap; }
+    .patient-cell { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .patient-initials { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #286cb2; background: #e8f1fb; font-size: 7px; font-weight: 700; }
+    .condition { display: inline-flex; align-items: center; gap: 5px; }
+    .condition-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .condition-stable { background: #26976d; }
+    .condition-critical { background: #e34850; }
+    .condition-observation { background: #eda51c; }
+    .care-pill { padding: 3px 5px; border-radius: 4px; color: #25815e; background: #e8f7ef; font-size: 7px; }
+    .row-more { color: #778499; font-size: 13px; }
+
+    .tasks-total { display: flex; align-items: center; gap: 12px; padding: 11px 5px 13px; }
+    .tasks-check { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #327dde; box-shadow: 0 3px 8px rgba(50,125,222,.2); }
+    .tasks-check svg { width: 23px; height: 23px; }
+    .tasks-total strong { display: block; color: #1b2940; font-size: 24px; line-height: 1; }
+    .tasks-total span { display: block; margin-top: 4px; color: #778499; font-size: 9px; }
+    .task-breakdown { display: grid; gap: 0; }
+    .task-status { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 7px; min-height: 34px; border-top: 1px solid #f0f2f6; color: #606d80; font-size: 9px; }
+    .task-status strong { color: #25815e; font-size: 10px; }
+    .task-status.in-progress strong { color: #7754bd; }
+    .task-status.pending strong { color: #d99320; }
+    .task-dot { width: 7px; height: 7px; border: 1.5px solid #2e9a70; border-radius: 50%; }
+    .task-status.in-progress .task-dot { border-color: #8056c7; }
+    .task-status.pending .task-dot { border-color: #eda51c; }
+    .message-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 8px 0; }
+    .message-avatar { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 50%; color: #286cb2; background: #e5eff9; font-size: 8px; font-weight: 700; }
+    .message-copy { min-width: 0; }
+    .message-copy strong { display: block; color: #304056; font-size: 9px; }
+    .message-copy span { display: block; margin-top: 3px; color: #7d899a; font-size: 8px; line-height: 1.4; }
+    .message-time { color: #8290a1; font-size: 8px; white-space: nowrap; }
+    .footer { padding: 9px 0 0; color: #8994a4; font-size: 8px; text-align: center; }
+    .sidebar-backdrop { display: none; }
+
+    .empty-state { padding: 16px 8px; text-align: center; color: #78859a; font-size: 9px; }
+
+    @media (max-width: 1050px) {
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-grid > .column:last-child { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .overview-content { min-height: 180px; }
+    }
+    @media (max-width: 760px) {
+      .app-shell { display: block; }
+      .main-content { padding: 11px 11px 8px; }
+      .topbar { justify-content: flex-start; gap: 8px; }
+      .menu-toggle { display: grid; flex: 0 0 auto; }
+      .welcome-copy { flex: 1; min-width: 0; }
+      .welcome-copy h1 { font-size: 15px; }
+      .welcome-copy p { font-size: 10px; }
+      .topbar-actions { gap: 4px; }
+      .date-time { display: none; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .summary-card { min-height: 88px; gap: 7px; padding: 10px 8px; }
+      .summary-icon { width: 35px; height: 35px; }
+      .summary-value { font-size: 18px; }
+      .summary-link { font-size: 9px; }
+      .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+      .column { gap: 9px; }
+      .dashboard-grid > .column:last-child { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+      .overview-content { min-height: 160px; }
+      .notification-panel { top: 52px; right: 10px; }
+    }
+    @media (max-width: 380px) {
+      .summary-grid { grid-template-columns: minmax(0, 1fr); }
+      .schedule-item { grid-template-columns: 52px 9px minmax(0, 1fr); }
+      .overview-content { gap: 10px; }
+      .donut { width: 104px; height: 104px; }
+      .donut-inner { width: 65px; height: 65px; }
+      .legend li { gap: 5px; font-size: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+  <style>
+    html, body { width: 100%; }
+    body { min-width: 0; min-height: 100vh; min-height: 100dvh; }
+    .app-shell { width: 100%; min-height: 100vh; min-height: 100dvh; }
+    .donut { background: conic-gradient(
+      #19986a 0 <?php echo $overviewTotal ? ($overviewCounts['Stable'] / $overviewTotal * 100) : 0 ?>%,
+      #e34850 <?php echo $overviewTotal ? ($overviewCounts['Stable'] / $overviewTotal * 100) : 0 ?>% <?php echo $overviewTotal ? (($overviewCounts['Stable'] + $overviewCounts['Critical']) / $overviewTotal * 100) : 0 ?>%,
+      #eda51c <?php echo $overviewTotal ? (($overviewCounts['Stable'] + $overviewCounts['Critical']) / $overviewTotal * 100) : 0 ?>% 100%
+    ); }
+  </style>
+  <link rel="stylesheet" href="dashboard-sidebar.css">
+  <script src="messages-nav.js" defer></script>
+</head>
+<body data-user-role="nurse">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Nurse navigation">
+      <a class="brand" href="nurse dashboard.php" aria-label="HMS Hospital nurse dashboard">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M18 2 31 6v11c0 8.5-5.3 13.7-13 17C10.3 30.7 5 25.5 5 17V6L18 2Z" fill="currentColor"/><path d="M16 8h4v7h7v4h-7v7h-4v-7H9v-4h7V8Z" fill="#0752ab"/></svg></span>
+        <span><span class="brand-name">HMS</span><span class="brand-caption">Hospital Management System</span></span>
+      </a>
+      <div class="profile" id="profile">
+        <div class="avatar" aria-hidden="true"><?= htmlspecialchars($nurseInitials) ?></div>
+        <div class="profile-copy"><h2><?= htmlspecialchars($nurseName) ?></h2><p>Staff Nurse</p><span class="online">Online</span></div>
+      </div>
+      <nav aria-label="Nurse modules">
+        <ul class="nav-list">
+          <li><a class="nav-link active" href="nurse dashboard.php" aria-current="page"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1V10Z" fill="currentColor"/></svg><span class="nav-label">Dashboard</span></a></li>
+          <li><a class="nav-link" href="nurse-patients.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-5a5 5 0 0 1 5 5h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">My Patients</span></a></li>
+          <li><a class="nav-link" href="nurse-appointments.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Appointments</span></a></li>
+          <li><a class="nav-link" href="nurse-medications.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5a4 4 0 0 0-5.7 5.7l10 10A4 4 0 0 0 18 15L8 5Zm-4 5 5.7-5.7M14 5h7m-3.5-3.5v7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Medications</span></a></li>
+          <li><a class="nav-link" href="nurse-tasks.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="m8 9 2 2 4-4m-6 9h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Tasks</span></a></li>
+          <li><a class="nav-link" href="nurse-reports.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V11m8 9V4m8 16v-6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M2 21h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Reports</span></a></li>
+          <li><a class="nav-link" href="nurse-messages.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v12H9l-5 4V5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8m-8 4h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Messages</span><?php if ($unreadMessages > 0): ?><span class="nav-count"><?= number_format($unreadMessages) ?></span><?php endif; ?></a></li>
+          <li><a class="nav-link" href="nurse-settings.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2 1 2-.3 1 2 2 1-.3 2 1 2-1 2 .3 2-2 1-1 2-2-.3-2 1-2-1-2 .3-1-2-2-1 .3-2-1-2 1-2-.3-2 2-1 1-2 2 .3 2-1Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg><span class="nav-label">Settings</span></a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-bottom">
+        <a class="nav-link" href="logout.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-4 4-4-4-4m4 4H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Logout</span></a>
+      </div>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden></button>
+
+    <main class="main-content" id="dashboard">
+      <header class="topbar">
+        <button class="topbar-button menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <div class="welcome-copy"><h1>NURSE DASHBOARD</h1><p>Welcome back, <?= htmlspecialchars($nurseName) ?> <span class="wave" aria-hidden="true">👋</span></p></div>
+        <div class="topbar-actions">
+          <button class="topbar-button" id="notifications-toggle" type="button" aria-label="Notifications, <?= number_format($unreadMessages + $medicationsDue) ?> unread" aria-expanded="false" aria-controls="notification-panel"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><?php if ($unreadMessages + $medicationsDue > 0): ?><span class="notification-count" aria-hidden="true"><?= number_format($unreadMessages + $medicationsDue) ?></span><?php endif; ?></button>
+          <button class="topbar-button" type="button" aria-label="Today's date"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2m4 0h2m-8 3h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          <time class="date-time" datetime="<?= date('c') ?>"><?= date('d M Y | h:i A') ?></time>
+        </div>
+      </header>
+
+      <section class="summary-grid" aria-label="Today's summary">
+        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-5a5 5 0 0 1 5 5h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="summary-info"><h2>Assigned Patients</h2><div class="summary-value"><?= number_format($assignedPatients) ?></div><a class="summary-link" href="nurse-patients.php">View all</a></div></article>
+        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4" cy="5" r="1.5" fill="currentColor"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="4" cy="19" r="1.5" fill="currentColor"/></svg></span><div class="summary-info"><h2>Today's Tasks</h2><div class="summary-value"><?= number_format($todaysTasks) ?></div><a class="summary-link" href="nurse-tasks.php">View all</a></div></article>
+        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5a4 4 0 0 0-5.7 5.7l10 10A4 4 0 0 0 18 15L8 5Zm-4 5 5.7-5.7" stroke="currentColor" stroke-width="2"/><path d="m15 6 3-3 3 3-9 9-3-3 3-3" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><div class="summary-info"><h2>Medications Due</h2><div class="summary-value"><?= number_format($medicationsDue) ?></div><a class="summary-link" href="nurse-medications.php">View all</a></div></article>
+        <article class="summary-card"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v12H9l-5 4V5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8m-8 4h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="summary-info"><h2>Messages</h2><div class="summary-value"><?= number_format($unreadMessages) ?></div><a class="summary-link" href="nurse-messages.php">View all</a></div></article>
+      </section>
+
+      <div class="dashboard-grid">
+        <div class="column">
+          <section class="panel" id="schedule" aria-labelledby="schedule-title">
+            <div class="panel-header"><h2 class="panel-title" id="schedule-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>TODAY'S SCHEDULE</h2></div>
+            <div class="schedule-list">
+              <?php if (!$scheduleRows): ?>
+                <div class="empty-state">No appointments scheduled for today.</div>
+              <?php else: foreach ($scheduleRows as $appt): $time = date('h:i A', strtotime($appt['scheduled_at'])); $room = $appt['room_number'] ? 'Room ' . $appt['room_number'] : '—'; ?>
+                <div class="schedule-item"><time class="schedule-time"><?= htmlspecialchars($time) ?></time><span class="timeline"><span class="timeline-dot"></span></span><div><div class="schedule-name"><?= htmlspecialchars($appt['patient_name']) ?></div><div class="schedule-meta"><?= htmlspecialchars($room) ?> - <?= htmlspecialchars($appt['reason'] ?? 'General') ?></div></div></div>
+              <?php endforeach; endif; ?>
+            </div>
+            <div class="panel-header" style="margin:8px 0 0"><a class="panel-link" href="nurse-appointments.php">View full schedule</a></div>
+          </section>
+          <section class="panel" id="patients" aria-labelledby="patients-title">
+            <div class="panel-header"><h2 class="panel-title" id="patients-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-5a5 5 0 0 1 5 5h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>MY PATIENTS</h2></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Patient Name</th><th scope="col">Room</th><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">Admitted</th><th scope="col"></th></tr></thead>
+              <tbody>
+                <?php if (!$myPatients): ?>
+                  <tr><td colspan="6" class="empty-state">No patients currently assigned.</td></tr>
+                <?php else: foreach ($myPatients as $patient):
+                  $initials = '';
+                  $parts = explode(' ', $patient['full_name']);
+                  if (count($parts) >= 2) $initials = strtoupper($parts[0][0] . $parts[1][0]);
+                  else $initials = strtoupper(substr($patient['full_name'], 0, 2));
+                  $condClass = $patient['care_status'] === 'Stable' ? 'condition-stable' : ($patient['care_status'] === 'Critical' ? 'condition-critical' : 'condition-observation');
+                ?>
+                  <tr><td><span class="patient-cell"><span class="patient-initials"><?= htmlspecialchars($initials) ?></span><?= htmlspecialchars($patient['full_name']) ?></span></td><td><?= htmlspecialchars($patient['room_number'] ?? '—') ?></td><td><span class="condition"><span class="condition-dot <?= htmlspecialchars($condClass) ?>"></span><?= htmlspecialchars($patient['care_status']) ?></span></td><td><span class="care-pill">In Care</span></td><td><?= $patient['admitted_at'] ? date('d M H:i', strtotime($patient['admitted_at'])) : '—' ?></td><td><span class="row-more" aria-hidden="true">⋮</span></td></tr>
+                <?php endforeach; endif; ?>
+              </tbody>
+            </table></div>
+            <div class="panel-header" style="margin:8px 0 0"><a class="panel-link" href="nurse-patients.php">View all patients</a></div>
+          </section>
+        </div>
+
+        <div class="column">
+          <section class="panel" id="patient-overview" aria-labelledby="overview-title">
+            <div class="panel-header"><h2 class="panel-title" id="overview-title">PATIENT OVERVIEW</h2></div>
+            <div class="overview-content">
+              <div class="donut" role="img" aria-label="<?= $overviewTotal ?> patients: <?= $overviewCounts['Stable'] ?> stable, <?= $overviewCounts['Critical'] ?> critical, <?= $overviewCounts['Under Observation'] ?> under observation"><div class="donut-inner"><strong><?= number_format($overviewTotal) ?></strong><span>Total</span></div></div>
+              <ul class="legend"><li><span class="legend-dot stable"></span><span>Stable</span><strong><?= number_format($overviewCounts['Stable']) ?></strong></li><li><span class="legend-dot critical"></span><span>Critical</span><strong><?= number_format($overviewCounts['Critical']) ?></strong></li><li><span class="legend-dot observation"></span><span>Under Observation</span><strong><?= number_format($overviewCounts['Under Observation']) ?></strong></li></ul>
+            </div>
+          </section>
+          <section class="panel" id="tasks" aria-labelledby="tasks-title">
+            <div class="panel-header"><h2 class="panel-title" id="tasks-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="9" stroke="currentColor" stroke-width="2"/><path d="m7 12 3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>TASKS OVERVIEW</h2></div>
+            <div class="tasks-total"><span class="tasks-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><strong><?= number_format($tasksTotal) ?></strong><span>Total Tasks</span></div></div>
+            <div class="task-breakdown">
+              <div class="task-status"><span class="task-dot"></span><span>Completed</span><strong><?= number_format($tasksCounts['done']) ?></strong></div>
+              <div class="task-status in-progress"><span class="task-dot"></span><span>In Progress</span><strong><?= number_format($tasksCounts['in_progress']) ?></strong></div>
+              <div class="task-status pending"><span class="task-dot"></span><span>Pending</span><strong><?= number_format($tasksCounts['todo']) ?></strong></div>
+            </div>
+            <div class="panel-header" style="margin:8px 0 0"><a class="panel-link" href="nurse-tasks.php">View all tasks</a></div>
+          </section>
+        </div>
+
+        <div class="column">
+          <section class="panel" id="alerts" aria-labelledby="alerts-title">
+            <div class="panel-header"><h2 class="panel-title" id="alerts-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z" stroke="#d84b55" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="#d84b55" stroke-width="2" stroke-linecap="round"/></svg>RECENT ALERTS</h2></div>
+            <div class="alert-list">
+              <?php if (!$alertsRows): ?>
+                <div class="empty-state">No recent alerts.</div>
+              <?php else: foreach ($alertsRows as $alert):
+                $urgent = stripos($alert['title'], 'critical') !== false || stripos($alert['message'], 'high') !== false || stripos($alert['message'], 'elevated') !== false;
+                $medAlert = stripos($alert['title'], 'medication') !== false || stripos($alert['notification_type'], 'med') !== false;
+                $iconClass = $urgent ? 'urgent' : ($medAlert ? 'medication' : '');
+                $room = $alert['room_id'] ? 'Room ' . $alert['room_id'] . ' - ' : '';
+              ?>
+                <article class="alert-item"><span class="alert-icon <?= htmlspecialchars($iconClass) ?>"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="alert-copy"><strong><?= htmlspecialchars($room . $alert['patient_name'] ?? 'System') ?></strong><span><?= htmlspecialchars($alert['message']) ?></span></div><time class="alert-time <?= $urgent ? 'urgent' : '' ?>"><?= date('g:i A', strtotime($alert['created_at'])) ?></time></article>
+              <?php endforeach; endif; ?>
+            </div>
+          </section>
+          <section class="panel" id="medications" aria-labelledby="medications-title">
+            <div class="panel-header"><h2 class="panel-title" id="medications-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5a4 4 0 0 0-5.7 5.7l10 10A4 4 0 0 0 18 15L8 5Zm-4 5 5.7-5.7" stroke="currentColor" stroke-width="2"/></svg>UPCOMING MEDICATIONS</h2></div>
+            <div class="medication-list">
+              <?php if (!$medsRows): ?>
+                <div class="empty-state">No medications due soon.</div>
+              <?php else: foreach ($medsRows as $med): $room = $med['room_id'] ? 'Room ' . $med['room_id'] . ' - ' : ''; ?>
+                <div class="medication-item"><svg class="medication-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M9 7h6m-6 4h6m-6 4h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div class="medication-copy"><strong><?= htmlspecialchars($med['medication_name'] ?? 'Medication') ?> <?= htmlspecialchars($med['dosage'] ?? '') ?></strong><span><?= htmlspecialchars($room . $med['patient_name']) ?></span></div><time class="medication-time"><?= date('g:i A', strtotime($med['scheduled_at'])) ?></time></div>
+              <?php endforeach; endif; ?>
+            </div>
+            <div class="panel-header" style="margin:8px 0 0"><a class="panel-link" href="nurse-medications.php">View all medications</a></div>
+          </section>
+          <section class="panel" id="messages" aria-labelledby="messages-title">
+            <div class="panel-header"><h2 class="panel-title" id="messages-title"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v12H9l-5 4V5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10h8m-8 4h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>MESSAGES</h2></div>
+            <?php if (!$messagesRows): ?>
+              <div class="empty-state">No messages.</div>
+            <?php else: foreach ($messagesRows as $msg):
+              $parts = explode(' ', $msg['sender_name']);
+              $avatar = count($parts) >= 2 ? strtoupper($parts[0][0] . $parts[1][0]) : strtoupper(substr($msg['sender_name'], 0, 2));
+            ?>
+              <div class="message-item"><span class="message-avatar" aria-hidden="true"><?= htmlspecialchars($avatar) ?></span><div class="message-copy"><strong><?= htmlspecialchars($msg['sender_name']) ?></strong><span><?= htmlspecialchars($msg['body']) ?></span></div><time class="message-time"><?= date('g:i A', strtotime($msg['created_at'])) ?></time></div>
+            <?php endforeach; endif; ?>
+            <div class="panel-header" style="margin:4px 0 0"><a class="panel-link" href="nurse-messages.php">View all messages</a></div>
+          </section>
+        </div>
+      </div>
+      <footer class="footer">© 2026 Hospital Management System. All rights reserved.</footer>
+    </main>
+  </div>
+
+  <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
+    <h2>Notifications</h2>
+    <?php if ($alertsRows): foreach ($alertsRows as $alert): ?>
+      <p><?= htmlspecialchars($alert['message']) ?></p>
+    <?php endforeach; else: ?>
+      <p>No new notifications.</p>
+    <?php endif; ?>
+  </section>
+  <script>
+    const sidebar = document.querySelector("#sidebar");
+    const menuToggle = document.querySelector("#menu-toggle");
+    const backdrop = document.querySelector("#sidebar-backdrop");
+    const notificationsToggle = document.querySelector("#notifications-toggle");
+    const notificationPanel = document.querySelector("#notification-panel");
+
+    function setSidebarOpen(open) {
+      sidebar.classList.toggle("open", open);
+      backdrop.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+      menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    }
+
+    menuToggle.addEventListener("click", () => setSidebarOpen(!sidebar.classList.contains("open")));
+    backdrop.addEventListener("click", () => setSidebarOpen(false));
+    sidebar.querySelectorAll("a[href^='#']").forEach((link) => {
+      link.addEventListener("click", () => {
+        sidebar.querySelectorAll(".nav-link").forEach((item) => {
+          item.classList.remove("active");
+          item.removeAttribute("aria-current");
+        });
+        link.classList.add("active");
+        link.setAttribute("aria-current", "page");
+        setSidebarOpen(false);
+      });
+    });
+    notificationsToggle.addEventListener("click", () => {
+      const open = notificationPanel.hidden;
+      notificationPanel.hidden = !open;
+      notificationsToggle.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        notificationPanel.hidden = true;
+        notificationsToggle.setAttribute("aria-expanded", "false");
+        setSidebarOpen(false);
+      }
+    });
+  </script>
+</body>
+</html>

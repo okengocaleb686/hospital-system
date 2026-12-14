@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0;url=admin%20dashboard.php">
+  <meta name="theme-color" content="#0b3975">
+  <title>Administration Dashboard | HMS Hospital</title>
+  <script src="messages-nav.js" defer></script>
+  <script>window.location.replace("admin dashboard.php" + window.location.search);</script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: #17243a;
+      background: #f3f6fb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --navy: #0b3975;
+      --blue: #2874d6;
+      --muted: #78859a;
+      --line: #e8edf4;
+      --shadow: 0 3px 12px rgba(30, 55, 88, .055);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; }
+    a { color: inherit; }
+    button, input { font: inherit; }
+
+    .app-shell { min-height: 100vh; display: grid; grid-template-columns: 170px minmax(0, 1fr); }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px 9px;
+      color: #fff;
+      background: linear-gradient(180deg,#082650,#061d40 70%,#071d3b);
+    }
+
+    .brand { display: flex; align-items: center; gap: 6px; padding: 0 5px; color: #fff; text-decoration: none; }
+    .brand-mark { width: 31px; height: 33px; flex: 0 0 auto; display: grid; place-items: center; }
+    .brand-mark svg { width: 30px; height: 30px; }
+    .brand-name { display: block; font-size: 22px; font-weight: 720; letter-spacing: -.5px; line-height: 1; }
+    .brand-caption { display: block; margin-top: 3px; font-size: 8px; white-space: nowrap; }
+
+    .admin-profile { display: grid; justify-items: center; margin: 13px 0 13px; text-align: center; }
+    .avatar {
+      width: 62px;
+      height: 62px;
+      display: grid;
+      place-items: center;
+      border: 3px solid rgba(255,255,255,.82);
+      border-radius: 50%;
+      color: #11427e;
+      background: linear-gradient(145deg, #e6f4ff, #9bc9ef);
+      font-size: 22px;
+      font-weight: 700;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, .13);
+    }
+
+    .admin-profile h2 { margin: 6px 0 2px; font-size: 12px; font-weight: 650; }
+    .admin-profile p { margin: 0; color: #d3e2f5; font-size: 10px; }
+    .online { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; color: #eff8ff; font-size: 10px; }
+    .online::before { width: 7px; height: 7px; border-radius: 50%; background: #56d47a; content: ""; }
+
+    .nav-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+    .nav-section-title { margin: 9px 8px 4px; color: rgba(220,235,252,.58); font-size: 8px; font-weight: 750; letter-spacing: .9px; text-transform: uppercase; }
+    .nav-link {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 9px;
+      border-radius: 7px;
+      color: #d9e7f8;
+      font-size: 10px;
+      text-decoration: none;
+      transition: background .15s ease, color .15s ease, transform .15s ease;
+    }
+    .nav-link svg { width: 16px; height: 16px; flex: 0 0 auto; }
+    .nav-link:hover { color: #fff; background: rgba(255,255,255,.09); transform: translateX(2px); }
+    .nav-link.active { color: #fff; background: #f07830; box-shadow: 0 5px 14px rgba(240,120,48,.22); }
+    .nav-label { flex: 1; }
+    .nav-count { min-width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #e83f50; font-size: 9px; font-weight: 700; }
+    .sidebar-bottom { margin-top: auto; padding-top: 9px; }
+    .sidebar-divider { height: 1px; margin: 0 6px 8px; background: rgba(255,255,255,.17); }
+
+    .main-content { min-width: 0; padding: 10px 17px 0; }
+    .topbar { min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 1px 10px; }
+    .welcome-copy h1 { margin: 0; color: #17243a; font-size: 18px; font-weight: 740; line-height: 1.25; }
+    .welcome-copy p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .wave { color: #e9aa31; }
+    .topbar-actions { display: flex; align-items: center; gap: 13px; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; top: 50%; left: 10px; width: 15px; height: 15px; color: #8d99aa; transform: translateY(-50%); pointer-events: none; }
+    .search-wrap input { width: 172px; height: 29px; padding: 0 10px 0 31px; border: 1px solid #dfe5ed; border-radius: 9px; outline: none; color: #243248; background: #fff; font-size: 10px; }
+    .search-wrap input:focus { border-color: #4285d1; box-shadow: 0 0 0 3px rgba(40, 103, 199, .12); }
+    .topbar-button { position: relative; width: 28px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; color: #34445c; background: transparent; cursor: pointer; }
+    .topbar-button:hover { color: var(--blue); background: #eaf1fa; }
+    .topbar-button svg { width: 18px; height: 18px; }
+    .notification-count { position: absolute; top: -1px; right: -2px; width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; color: #fff; background: #e83f50; font-size: 8px; font-weight: 700; }
+    .date-time { color: #49566b; font-size: 10px; white-space: nowrap; }
+    .menu-toggle { display: none; }
+
+    .notification-panel { position: absolute; z-index: 30; top: 52px; right: 20px; width: min(300px, calc(100vw - 32px)); padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 12px 30px rgba(25, 45, 70, .16); }
+    .notification-panel[hidden] { display: none; }
+    .notification-panel h2 { margin: 0 0 8px; font-size: 13px; }
+    .notification-panel p { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); color: #59667b; font-size: 11px; line-height: 1.4; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-bottom: 10px; }
+    .summary-card { min-width: 0; min-height: 72px; display: flex; align-items: flex-start; gap: 9px; padding: 9px 9px; border: 1px solid #edf1f6; border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
+    .summary-icon { width: 37px; height: 37px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 11px; }
+    .summary-icon svg { width: 20px; height: 20px; }
+    .tone-blue { color: #2775cb; background: #e8f1ff; }
+    .tone-green { color: #299968; background: #e8f7ef; }
+    .tone-purple { color: #7952bd; background: #f1eaff; }
+    .tone-orange { color: #d78a1c; background: #fff3df; }
+    .tone-red { color: #d94d58; background: #ffeaeb; }
+    .summary-info { min-width: 0; flex: 1; }
+    .summary-info h2 { margin: 2px 0 2px; color: #4a5669; font-size: 10px; font-weight: 550; line-height: 1.2; }
+    .summary-value { color: #18243a; font-size: 19px; font-weight: 750; line-height: 1.15; white-space: nowrap; }
+    .summary-trend { display: block; margin-top: 4px; color: #32875e; font-size: 8px; white-space: nowrap; }
+    .summary-trend.down { color: #d34b50; }
+
+    .analytics-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.15fr) minmax(225px, .82fr); gap: 10px; margin-bottom: 10px; }
+    .management-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(225px, .82fr); align-items: stretch; gap: 10px; margin-bottom: 8px; }
+    .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(225px, .82fr); align-items: stretch; gap: 10px; }
+    .admin-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .admin-section { scroll-margin-top: 14px; }
+    .section-description { margin: -2px 0 9px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+    .section-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+    .section-action { display: inline-flex; align-items: center; min-height: 28px; padding: 5px 9px; border: 0; border-radius: 6px; color: #fff; background: var(--blue); font-size: 9px; font-weight: 650; text-decoration: none; cursor: pointer; }
+    .section-action:hover { filter: brightness(.94); }
+    .section-empty { padding: 11px 8px; border: 1px dashed #dfe6ef; border-radius: 7px; color: var(--muted); font-size: 9px; text-align: center; }
+    .panel { min-width: 0; padding: 9px 11px 8px; border: 1px solid #edf1f6; border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .panel-title { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; color: #17243a; font-size: 11px; font-weight: 700; }
+    .panel-title svg { width: 14px; height: 14px; flex: 0 0 auto; color: #397fc7; }
+    .panel-link { flex: 0 0 auto; color: #3376ba; font-size: 9px; font-weight: 600; text-decoration: none; }
+    .panel-link:hover { text-decoration: underline; }
+    .period-tag { padding: 3px 6px; border-radius: 5px; color: #31875f; background: #e8f7ef; font-size: 8px; }
+
+    .chart-panel { min-height: 164px; }
+    .chart-svg { width: 100%; height: 126px; display: block; overflow: visible; }
+    .chart-svg text { fill: #738095; font-family: inherit; font-size: 9px; }
+    .chart-svg .grid-line { fill: none; stroke: #edf1f5; stroke-width: 1; }
+    .chart-svg .axis-line { fill: none; stroke: #dce3ec; stroke-width: 1; }
+    .chart-svg .bar-value { fill: #314159; font-size: 9px; font-weight: 650; }
+    .user-chart-layout { min-height: 145px; display: flex; align-items: center; justify-content: space-around; gap: 9px; padding: 8px 0 5px; }
+    .donut { width: 102px; height: 102px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(#287be0 0 17.65%, #1c9a70 17.65% 52.94%, #8552d4 52.94% 64.71%, #efa52b 64.71% 73.53%, #dd4b59 73.53% 80.88%, #9aa8bb 80.88% 100%); }
+    .donut-inner { width: 62px; height: 62px; display: grid; align-content: center; justify-items: center; border-radius: 50%; background: #fff; }
+    .donut-inner strong { color: #1b2940; font-size: 18px; line-height: 1; }
+    .donut-inner span { margin-top: 3px; color: #778499; font-size: 8px; }
+    .legend { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .legend li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 5px; color: #606d80; font-size: 8px; white-space: nowrap; }
+    .legend strong { color: #36445a; font-size: 8px; font-weight: 650; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .doctor-dot { background: #287be0; }
+    .nurse-dot { background: #1c9a70; }
+    .admin-dot { background: #8552d4; }
+    .lab-dot { background: #efa52b; }
+    .pharmacy-dot { background: #dd4b59; }
+    .other-dot { background: #9aa8bb; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 5px 5px 7px; color: #748197; background: #f7f9fc; font-size: 8px; font-weight: 600; white-space: nowrap; }
+    th:first-child { border-radius: 5px 0 0 5px; }
+    th:last-child { border-radius: 0 5px 5px 0; }
+    td { padding: 4px 5px; border-bottom: 1px solid #f0f2f6; color: #364257; font-size: 8px; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .person-cell { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .person-initials { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #3977ba; background: #e8f1fb; font-size: 7px; font-weight: 700; }
+    .table-action { display: inline-block; margin-top: 7px; color: #3376ba; font-size: 9px; font-weight: 600; text-decoration: none; }
+    .table-action:hover { text-decoration: underline; }
+    .medicine-name { display: inline-flex; align-items: center; gap: 6px; }
+    .pill-icon { color: #e68e42; font-size: 12px; }
+    .stock-low { color: #d44b53; font-weight: 650; }
+    .stock-threshold { color: #59677a; }
+
+    .activity-list { display: grid; gap: 2px; }
+    .activity-item { display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 2px 0; border-bottom: 1px solid #f0f2f6; }
+    .activity-item:last-child { border-bottom: 0; }
+    .activity-icon { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; }
+    .activity-icon svg { width: 15px; height: 15px; }
+    .activity-copy { min-width: 0; }
+    .activity-copy strong { display: block; overflow: hidden; color: #304056; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-copy span { display: block; overflow: hidden; margin-top: 2px; color: #7d899a; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-time { color: #8290a1; font-size: 7px; white-space: nowrap; }
+    .status-tag { display: inline-block; padding: 3px 6px; border-radius: 5px; color: #2b815e; background: #e8f7ef; font-size: 8px; }
+    .status-tag.average { color: #ad741f; background: #fff3df; }
+    .department-table td:last-child { text-align: right; }
+
+    .notification-list { display: grid; }
+    .system-note { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 7px; padding: 4px 0; border-bottom: 1px solid #f0f2f6; }
+    .system-note:last-child { border-bottom: 0; }
+    .note-icon { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #287be0; font-size: 10px; font-weight: 700; }
+    .note-icon.green { background: #26a577; }
+    .note-icon.amber { background: #efa52b; }
+    .note-icon.purple { background: #8552d4; }
+    .system-note strong { display: block; color: #334056; font-size: 8px; }
+    .system-note span { display: block; margin-top: 2px; color: #7d899a; font-size: 8px; }
+
+    .quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .quick-action { min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 6px; border: 0; border-radius: 6px; color: #fff; font-size: 8px; font-weight: 600; line-height: 1.2; text-align: center; cursor: pointer; transition: filter .15s ease, transform .15s ease; }
+    .quick-action:hover { filter: brightness(.94); transform: translateY(-1px); }
+    .quick-action svg { width: 13px; height: 13px; flex: 0 0 auto; }
+    .quick-blue { background: #2277d4; }
+    .quick-green { background: #199b70; }
+    .quick-purple { background: #8553d0; }
+    .quick-orange { background: #ec8a30; }
+    .quick-teal { background: #159bb1; }
+    .quick-gray { background: #718198; }
+    .action-message { min-height: 0; margin: 0; color: #3376ba; font-size: 9px; line-height: 1.35; text-align: center; }
+    .action-message:not(:empty) { margin-top: 7px; }
+
+    .footer { padding: 9px 0 0; color: #8994a4; font-size: 8px; text-align: center; }
+    .sidebar-backdrop { display: none; }
+
+    @media (max-width: 1150px) {
+      .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
+      .main-content { padding-right: 12px; padding-left: 12px; }
+      .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .analytics-grid, .management-grid, .bottom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .admin-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .users-panel, .activities-panel, .quick-panel { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 760px) {
+      .app-shell { display: block; }
+      .sidebar { position: fixed; left: 0; top: 0; width: 255px; transform: translateX(-105%); transition: transform .2s ease; }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop { position: fixed; z-index: 15; inset: 0; display: block; border: 0; background: rgba(12, 27, 46, .42); }
+      .sidebar-backdrop[hidden] { display: none; }
+      .main-content { padding: 11px 11px 9px; }
+      .topbar { justify-content: flex-start; gap: 9px; }
+      .menu-toggle { display: grid; flex: 0 0 auto; }
+      .welcome-copy { flex: 1; min-width: 0; }
+      .welcome-copy h1 { font-size: 15px; }
+      .welcome-copy p { font-size: 10px; }
+      .topbar-actions { gap: 4px; }
+      .search-wrap input { width: min(145px, 30vw); }
+      .date-time { display: none; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .summary-card { min-height: 72px; padding: 9px 7px; gap: 7px; }
+      .summary-icon { width: 32px; height: 32px; border-radius: 9px; }
+      .summary-icon svg { width: 18px; height: 18px; }
+      .summary-info h2 { font-size: 9px; }
+      .summary-value { font-size: 18px; }
+      .analytics-grid, .management-grid, .bottom-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .admin-sections { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .users-panel, .activities-panel, .quick-panel { grid-column: auto; }
+      .chart-panel { min-height: 0; }
+      .chart-svg { height: 155px; }
+      .user-chart-layout { justify-content: center; gap: 28px; }
+      .panel { padding: 11px; }
+      .notification-panel { top: 54px; right: 10px; }
+    }
+
+    @media (max-width: 390px) {
+      .search-wrap input { width: 96px; }
+      .topbar-actions { gap: 1px; }
+      .summary-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+  <style>
+    html, body { width: 100%; }
+    body { min-width: 0; min-height: 100vh; min-height: 100dvh; }
+    .app-shell { width: 100%; min-height: 100vh; min-height: 100dvh; }
+    .sidebar { height: 100vh; height: 100dvh; }
+  </style>
+  <link rel="stylesheet" href="dashboard-sidebar.css">
+</head>
+<body data-user-role="admin">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Administration navigation">
+      <a class="brand" href="#dashboard" aria-label="HMS Hospital dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <path d="M18 2 31 6v11c0 8.5-5.3 13.7-13 17C10.3 30.7 5 25.5 5 17V6L18 2Z" fill="currentColor"/>
+            <path d="M16 8h4v7h7v4h-7v7h-4v-7H9v-4h7V8Z" fill="#0b3975"/>
+          </svg>
+        </span>
+        <span><span class="brand-name">HMS</span><span class="brand-caption">Hospital Management System</span></span>
+      </a>
+
+      <div class="admin-profile" id="admin-profile">
+        <div class="avatar" aria-hidden="true">AU</div>
+        <h2>Admin User</h2>
+        <p>Administrator</p>
+        <span class="online">Online</span>
+      </div>
+
+      <nav aria-label="Admin dashboard sections">
+        <ul class="nav-list">
+          <li><a class="nav-link active" href="#dashboard" aria-current="page"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1V10Z" fill="currentColor"/></svg><span class="nav-label">Dashboard</span></a></li>
+          <li class="nav-section-title" role="presentation">Management</li>
+          <li><a class="nav-link" href="user management.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-5a5 5 0 0 1 5 5h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Users Management</span></a></li>
+          <li><a class="nav-link" href="department management.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/></svg><span class="nav-label">Departments</span></a></li>
+          <li><a class="nav-link" href="staff-management.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="7" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 7v10m-5-5h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Staff Management</span></a></li>
+          <li><a class="nav-link" href="patient-records.html"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10h18M5 17l3-6 3 3 4-9 4 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Patient Records</span></a></li>
+          <li class="nav-section-title" role="presentation">Operations</li>
+          <li><a class="nav-link" href="appointments.html"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M5 17l3-6 3 3 4-9 4 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Appointments</span></a></li>
+          <li><a class="nav-link" href="billing-payments.html"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><path d="M3 10h18m-9 4h4m-12-8V4h15v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Billing &amp; Payments</span></a></li>
+          <li><a class="nav-link" href= "inventory.html"><svg viewBox= "0 0 24 24" fill="none" aria-hidden= "true"><path d "m12 3 9 5v8l-9 5-9-5V8l9-5Z" stroke "currentColor" stroke-width "2" stroke-linejoin "round"/><path d "m3 8 9 5 9-5m-9 5v8" stroke "currentColor" stroke-width "2" stroke-linejoin "round"/></svg><span class "nav-label">Inventory (Pharmacy)</span></a></li>
+          <li><a class="nav-link" href="laboratory.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 20h18M5 17l3-6 3 3 4-9 4 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="nav-label">Laboratory</span></a></li>
+          <li class="nav-section-title" role]="presentation">Administration</li>
+          <li><a class="nav-link" href="reports-analytics.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V11m8 9V4m8 16v-6M2 21h20" stroke="currentColor" stroke-width="2"/></svg><span class="nav-label">Reports &amp; Analytics</span></a></li>
+          <li><a class="nav-link" href="system-settings.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg><span class="nav-label">System Settings</span></a></li>
+        </ul>
+        <div class="sidebar-divider"></div>
+        <a class="nav-link" href="logout.php"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-4 4-4-4-4m4 4H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Logout</span></a>
+      </div>
+    </aside>
+
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden></button>
+
+    <main class="main-content" id="dashboard">
+      <header class="topbar">
+        <button class="topbar-button menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="welcome-copy">
+          <h1>Administration Dashboard</h1>
+          <p>Welcome back, Admin User <span class="wave" aria-hidden="true">👋</span></p>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="2"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="dashboard-search" type="search" placeholder="Search..." aria-label="Search recent registrations">
+          </label>
+          <button class="topbar-button" id="notifications-toggle" type="button" aria-label="Notifications, 5 unread" aria-expanded="false" aria-controls="notification-panel">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="notification-count" aria-hidden="true">5</span>
+          </button>
+          <button class="topbar-button" type="button" aria-label="Today's date">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2m4 0h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <time class="date-time" datetime="2026-05-15T10:30:00">15 May 2026 | 10:30 AM</time>
+        </div>
+      </header>
+
+      <section class="summary-grid" aria-label="Hospital summary">
+        <article class="summary-card">
+          <span class="summary-icon tone-blue"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-5a5 5 0 0 1 5 5h-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div class="summary-info"><h2>Total Patients</h2><div class="summary-value">1,256</div><span class="summary-trend">↑ 12% from last month</span></div>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon tone-green"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-11h5m-2.5-2.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div class="summary-info"><h2>Total Staff</h2><div class="summary-value">68</div><span class="summary-trend">↑ 5% from last month</span></div>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon tone-purple"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2m4 0h2m-8 3h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div class="summary-info"><h2>Today's Appointments</h2><div class="summary-value">86</div><span class="summary-trend">↑ 8% from yesterday</span></div>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon tone-orange"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18m-9 4h4m-12-8V4h15v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div class="summary-info"><h2>Total Revenue</h2><div class="summary-value">KSh 245,800</div><span class="summary-trend">↑ 14% from last month</span></div>
+        </article>
+        <article class="summary-card">
+          <span class="summary-icon tone-red"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 8 9 5 9-5m-9 5v8" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+          <div class="summary-info"><h2>Medicine Stock</h2><div class="summary-value">342 Items</div><span class="summary-trend down">↓ 3% from last week</span></div>
+        </article>
+      </section>
+
+      <section class="analytics-grid" aria-label="Hospital analytics">
+        <article class="panel chart-panel" id="department-chart">
+          <div class="panel-header"><h2 class="panel-title">Patients by Department</h2></div>
+          <svg class="chart-svg" viewBox="0 0 360 160" role="img" aria-label="Outpatient 280, Inpatient 180, Maternity 120, Pediatrics 90, Surgery 75 patients">
+            <path class="grid-line" d="M38 20H350M38 43H350M38 66H350M38 89H350M38 112H350M38 135H350"/>
+            <path class="axis-line" d="M38 15V135H350"/>
+            <g text-anchor="end">
+              <text x="32" y="138">0</text><text x="32" y="115">50</text><text x="32" y="92">100</text>
+              <text x="32" y="69">150</text><text x="32" y="46">200</text><text x="32" y="23">300</text>
+            </g>
+            <g>
+              <rect x="58" y="25" width="35" height="110" rx="3" fill="#2677dc"/><text class="bar-value" x="75.5" y="20" text-anchor="middle">280</text>
+              <rect x="119" y="65" width="35" height="70" rx="3" fill="#18a273"/><text class="bar-value" x="136.5" y="60" text-anchor="middle">180</text>
+              <rect x="180" y="88" width="35" height="47" rx="3" fill="#8852d4"/><text class="bar-value" x="197.5" y="83" text-anchor="middle">120</text>
+              <rect x="241" y="100" width="35" height="35" rx="3" fill="#ee9827"/><text class="bar-value" x="258.5" y="95" text-anchor="middle">90</text>
+              <rect x="302" y="106" width="35" height="29" rx="3" fill="#df4c51"/><text class="bar-value" x="319.5" y="101" text-anchor="middle">75</text>
+            </g>
+            <g text-anchor="middle"><text x="75" y="151">Outpatient</text><text x="137" y="151">Inpatient</text><text x="198" y="151">Maternity</text><text x="259" y="151">Pediatrics</text><text x="320" y="151">Surgery</text></g>
+          </svg>
+        </article>
+
+        <article class="panel chart-panel" id="revenue">
+          <div class="panel-header"><h2 class="panel-title">Revenue Overview</h2><span class="period-tag">This Week</span></div>
+          <svg class="chart-svg" viewBox="0 0 390 160" role="img" aria-label="Weekly revenue: Monday 140 thousand, Tuesday 210 thousand, Wednesday 180 thousand, Thursday 220 thousand, Friday 270 thousand, Saturday 220 thousand, Sunday 250 thousand Kenyan shillings">
+            <defs><linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22a77a" stop-opacity=".24"/><stop offset="1" stop-color="#22a77a" stop-opacity=".02"/></linearGradient></defs>
+            <path class="grid-line" d="M49 18H382M49 41H382M49 64H382M49 87H382M49 110H382M49 133H382"/>
+            <g text-anchor="end"><text x="44" y="136">KSh 0</text><text x="44" y="113">50K</text><text x="44" y="90">100K</text><text x="44" y="67">150K</text><text x="44" y="44">200K</text><text x="44" y="21">300K</text></g>
+            <path d="M54 82 106 50 158 63 210 45 262 21 314 47 366 31V133H54Z" fill="url(#revenue-fill)"/>
+            <path d="M54 82 106 50 158 63 210 45 262 21 314 47 366 31" fill="none" stroke="#1b9b70" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <g fill="#1b9b70"><circle cx="54" cy="82" r="3.5"/><circle cx="106" cy="50" r="3.5"/><circle cx="158" cy="63" r="3.5"/><circle cx="210" cy="45" r="3.5"/><circle cx="262" cy="21" r="3.5"/><circle cx="314" cy="47" r="3.5"/><circle cx="366" cy="31" r="3.5"/></g>
+            <g text-anchor="middle"><text x="54" y="151">Mon</text><text x="106" y="151">Tue</text><text x="158" y="151">Wed</text><text x="210" y="151">Thu</text><text x="262" y="151">Fri</text><text x="314" y="151">Sat</text><text x="366" y="151">Sun</text></g>
+          </svg>
+        </article>
+
+        <article class="panel chart-panel users-panel" id="system-users">
+          <div class="panel-header"><h2 class="panel-title">System Users</h2></div>
+          <div class="user-chart-layout">
+            <div class="donut" role="img" aria-label="68 users: 12 doctors, 24 nurses, 8 administrators, 6 lab technicians, 5 pharmacists, 13 other staff">
+              <div class="donut-inner"><strong>68</strong><span>Total</span></div>
+            </div>
+            <ul class="legend">
+              <li><span class="legend-dot doctor-dot"></span><span>Doctors</span><strong>12</strong></li>
+              <li><span class="legend-dot nurse-dot"></span><span>Nurses</span><strong>24</strong></li>
+              <li><span class="legend-dot admin-dot"></span><span>Administrative</span><strong>8</strong></li>
+              <li><span class="legend-dot lab-dot"></span><span>Lab Technicians</span><strong>6</strong></li>
+              <li><span class="legend-dot pharmacy-dot"></span><span>Pharmacists</span><strong>5</strong></li>
+              <li><span class="legend-dot other-dot"></span><span>Other Staff</span><strong>13</strong></li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <section class="management-grid" aria-label="Hospital management">
+        <article class="panel" id="registrations">
+          <div class="panel-header"><h2 class="panel-title">Recent Registrations</h2><a class="panel-link" href="#registrations">View All</a></div>
+          <div class="table-wrap">
+            <table id="registration-table">
+              <thead><tr><th>Name</th><th>Type</th><th>Department</th><th>Date</th></tr></thead>
+              <tbody>
+                <tr data-search="john doe patient outpatient"><td><span class="person-cell"><span class="person-initials">JD</span>John Doe</span></td><td>Patient</td><td>Outpatient</td><td>15 May 2026</td></tr>
+                <tr data-search="mary smith patient maternity"><td><span class="person-cell"><span class="person-initials">MS</span>Mary Smith</span></td><td>Patient</td><td>Maternity</td><td>15 May 2026</td></tr>
+                <tr data-search="dr peter brown staff surgery"><td><span class="person-cell"><span class="person-initials">PB</span>Dr. Peter Brown</span></td><td>Staff</td><td>Surgery</td><td>14 May 2026</td></tr>
+                <tr data-search="sarah johnson patient pediatrics"><td><span class="person-cell"><span class="person-initials">SJ</span>Sarah Johnson</span></td><td>Patient</td><td>Pediatrics</td><td>14 May 2026</td></tr>
+                <tr data-search="david lee staff laboratory"><td><span class="person-cell"><span class="person-initials">DL</span>David Lee</span></td><td>Staff</td><td>Laboratory</td><td>13 May 2026</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel" id="low-stock">
+          <div class="panel-header"><h2 class="panel-title">Low Stock Medicines</h2><a class="panel-link" href="#low-stock">View All</a></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Medicine</th><th>Current Stock</th><th>Threshold</th></tr></thead>
+              <tbody>
+                <tr><td><span class="medicine-name"><span class="pill-icon">◈</span>Amoxicillin 500mg</span></td><td class="stock-low">20</td><td class="stock-threshold">50</td></tr>
+                <tr><td><span class="medicine-name"><span class="pill-icon">◈</span>Paracetamol 500mg</span></td><td class="stock-low">35</td><td class="stock-threshold">100</td></tr>
+                <tr><td><span class="medicine-name"><span class="pill-icon">◈</span>Ibuprofen 400mg</span></td><td class="stock-low">15</td><td class="stock-threshold">50</td></tr>
+                <tr><td><span class="medicine-name"><span class="pill-icon">◈</span>Vitamin B Complex</span></td><td class="stock-low">25</td><td class="stock-threshold">50</td></tr>
+                <tr><td><span class="medicine-name"><span class="pill-icon">◈</span>Insulin 10ml</span></td><td class="stock-low">8</td><td class="stock-threshold">20</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel activities-panel" id="activities">
+          <div class="panel-header"><h2 class="panel-title">Recent Activities</h2><a class="panel-link" href="#activities">View All</a></div>
+          <div class="activity-list">
+            <div class="activity-item"><span class="activity-icon tone-green"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-10h5m-2.5-2.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="activity-copy"><strong>New patient registered</strong><span>John Doe</span></div><time class="activity-time">10:15 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-blue"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-10h5m-2.5-2.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="activity-copy"><strong>New staff added</strong><span>Dr. Peter Brown (Surgeon)</span></div><time class="activity-time">09:30 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-purple"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="activity-copy"><strong>Lab result uploaded</strong><span>Mary Smith - Blood Test</span></div><time class="activity-time">08:45 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-orange"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18m-9 4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="activity-copy"><strong>Payment received</strong><span>KSh 5,200 - Invoice #INV-0045</span></div><time class="activity-time">08:20 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-red"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 8 9 5 9-5m-9 5v8" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><div class="activity-copy"><strong>Low stock alert</strong><span>Insulin 10ml (8 left)</span></div><time class="activity-time">07:50 AM</time></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="bottom-grid" aria-label="Department and system status">
+        <article class="panel" id="department-performance">
+          <div class="panel-header"><h2 class="panel-title">Department Performance</h2><a class="panel-link" href="department management.php">View All</a></div>
+          <div class="table-wrap">
+            <table class="department-table">
+              <thead><tr><th>Department</th><th>Patients This Week</th><th>Revenue (KSh)</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Outpatient</td><td>280</td><td>85,400</td><td><span class="status-tag">Good</span></td></tr>
+                <tr><td>Inpatient</td><td>180</td><td>72,200</td><td><span class="status-tag">Good</span></td></tr>
+                <tr><td>Maternity</td><td>120</td><td>45,600</td><td><span class="status-tag">Good</span></td></tr>
+                <tr><td>Pediatrics</td><td>90</td><td>28,300</td><td><span class="status-tag average">Average</span></td></tr>
+                <tr><td>Surgery</td><td>75</td><td>85,400</td><td><span class="status-tag">Good</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="panel" id="system-notifications">
+          <div class="panel-header"><h2 class="panel-title">System Notifications</h2><a class="panel-link" href="#system-notifications">View All</a></div>
+          <div class="notification-list">
+            <div class="system-note"><span class="note-icon">i</span><div><strong>System backup completed</strong><span>Today, 02:00 AM</span></div></div>
+            <div class="system-note"><span class="note-icon green">✓</span><div><strong>New software update available</strong><span>Version 2.3.1</span></div></div>
+            <div class="system-note"><span class="note-icon amber">!</span><div><strong>License expiring soon</strong><span>30 days remaining</span></div></div>
+            <div class="system-note"><span class="note-icon purple">i</span><div><strong>Hospital meeting</strong><span>20 May 2026, 10:00 AM</span></div></div>
+          </div>
+        </article>
+
+        <article class="panel quick-panel" id="quick-actions">
+          <div class="panel-header"><h2 class="panel-title">Quick Actions</h2></div>
+          <div class="quick-actions">
+            <button class="quick-action quick-blue" type="button" data-action="Add New Patient"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-10h5m-2.5-2.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add New Patient</button>
+            <button class="quick-action quick-green" type="button" data-action="Add New Staff"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Zm13-10h5m-2.5-2.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add New Staff</button>
+            <button class="quick-action quick-purple" type="button" data-action="Schedule Appointment"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Schedule Appointment</button>
+            <button class="quick-action quick-orange" type="button" data-action="Generate Report"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V11m8 9V4m8 16v-6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M2 21h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Generate Report</button>
+            <button class="quick-action quick-teal" type="button" data-action="Manage Inventory"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 8 9 5 9-5m-9 5v8" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Manage Inventory</button>
+            <button class="quick-action quick-gray" type="button" data-action="System Settings"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 2 1 2-.3 1 2 2 1-.3 2 1 2-1 2 .3 2-2 1-1 2-2-.3-2 1-2-1-2 .3-1-2-2-1 .3-2-1-2 1-2-.3-2 2-1 1-2 2 .3 2-1Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg>System Settings</button>
+          </div>
+          <p class="action-message" id="action-message" role="status" aria-live="polite"></p>
+        </article>
+      </section>
+
+      <section class="admin-sections" aria-label="Administration workspaces">
+        <article class="panel admin-section" id="staff-management">
+          <div class="panel-header"><h2 class="panel-title">Staff Management</h2><span class="period-tag">Directory</span></div>
+          <p class="section-description">Review current staff roles and departments.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Staff Member</th><th>Role</th><th>Department</th></tr></thead>
+              <tbody>
+                <tr><td>Dr. Peter Brown</td><td>Doctor</td><td>Surgery</td></tr>
+                <tr><td>Nurse Mary Wilson</td><td>Nurse</td><td>Outpatient</td></tr>
+                <tr><td>David Lee</td><td>Laboratory Staff</td><td>Laboratory</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="section-actions"><a class="section-action" href="#quick-actions">Add Staff Member</a></div>
+        </article>
+
+        <article class="panel admin-section" id="appointments">
+          <div class="panel-header"><h2 class="panel-title">Appointments</h2><span class="period-tag">Schedule</span></div>
+          <p class="section-description">Upcoming appointments scheduled at the hospital.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Patient</th><th>Doctor</th><th>Date</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>John Doe</td><td>Dr. Peter Brown</td><td>Today, 10:30 AM</td><td><span class="status-tag">Confirmed</span></td></tr>
+                <tr><td>Mary Smith</td><td>Dr. Grace Kim</td><td>Today, 11:15 AM</td><td><span class="status-tag">Confirmed</span></td></tr>
+                <tr><td>Sarah Johnson</td><td>Dr. Peter Brown</td><td>Tomorrow, 09:00 AM</td><td><span class="status-tag average">Pending</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="section-actions"><a class="section-action" href="#quick-actions">Schedule Appointment</a></div>
+        </article>
+
+        <article class="panel admin-section" id="laboratory">
+          <div class="panel-header"><h2 class="panel-title">Laboratory</h2><span class="period-tag">Results</span></div>
+          <p class="section-description">Recent laboratory activity and results requiring review.</p>
+          <div class="activity-list">
+            <div class="activity-item"><span class="activity-icon tone-purple">!</span><div class="activity-copy"><strong>Blood test result ready</strong><span>Mary Smith · Reviewed by Dr. Brown</span></div><time class="activity-time">08:45 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-blue">•</span><div class="activity-copy"><strong>Complete blood count</strong><span>John Doe · Processing</span></div><time class="activity-time">09:20 AM</time></div>
+            <div class="activity-item"><span class="activity-icon tone-green">✓</span><div class="activity-copy"><strong>Urinalysis completed</strong><span>Peter Brown · Result filed</span></div><time class="activity-time">Yesterday</time></div>
+          </div>
+        </article>
+
+        <article class="panel admin-section" id="reports-analytics">
+          <div class="panel-header"><h2 class="panel-title">Reports &amp; Analytics</h2><span class="period-tag">Overview</span></div>
+          <p class="section-description">Key operational indicators for the current reporting period.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Metric</th><th>This Period</th><th>Trend</th></tr></thead>
+              <tbody>
+                <tr><td>Patient registrations</td><td>1,256</td><td><span class="status-tag">+12%</span></td></tr>
+                <tr><td>Appointments completed</td><td>86</td><td><span class="status-tag">+8%</span></td></tr>
+                <tr><td>Revenue</td><td>KSh 245,800</td><td><span class="status-tag">+14%</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="section-actions"><a class="section-action" href="#quick-actions">Create Report</a></div>
+        </article>
+
+        <article class="panel admin-section" id="system-settings">
+          <div class="panel-header"><h2 class="panel-title">System Settings</h2><span class="period-tag">Configuration</span></div>
+          <p class="section-description">Configure hospital-wide preferences and operational thresholds.</p>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr><th scope="row">Hospital name</th><td>HMS Hospital</td></tr>
+                <tr><th scope="row">Timezone</th><td>Africa/Nairobi</td></tr>
+                <tr><th scope="row">Low-stock threshold</th><td>20 items</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="section-actions"><a class="section-action" href="#quick-actions">Edit Settings</a></div>
+        </article>
+
+        <article class="panel admin-section" id="messages">
+          <div class="panel-header"><h2 class="panel-title">Messages</h2><span class="nav-count">5 unread</span></div>
+          <p class="section-description">Recent messages for the administration team.</p>
+          <div class="activity-list">
+            <div class="activity-item"><span class="message-avatar">JM</span><div class="activity-copy"><strong>James Miller · Finance</strong><span>Monthly billing summary is ready for review.</span></div><time class="activity-time">10:15 AM</time></div>
+            <div class="activity-item"><span class="message-avatar">MW</span><div class="activity-copy"><strong>Mary Wilson · Nursing</strong><span>Please confirm next week's staff schedule.</span></div><time class="activity-time">09:42 AM</time></div>
+            <div class="activity-item"><span class="message-avatar">PK</span><div class="activity-copy"><strong>Peter Kim · Laboratory</strong><span>Updated laboratory operating hours.</span></div><time class="activity-time">Yesterday</time></div>
+          </div>
+        </article>
+      </section>
+
+      <footer class="footer">© 2026 Hospital Management System. All rights reserved.</footer>
+    </main>
+  </div>
+
+  <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
+    <h2>Notifications</h2>
+    <p>5 new patient registrations need review.</p>
+    <p>Insulin 10ml stock is below the reorder threshold.</p>
+    <p>A hospital license expires in 30 days.</p>
+  </section>
+
+  <script>
+    const sidebar = document.querySelector("#sidebar");
+    const menuToggle = document.querySelector("#menu-toggle");
+    const backdrop = document.querySelector("#sidebar-backdrop");
+    const notificationsToggle = document.querySelector("#notifications-toggle");
+    const notificationPanel = document.querySelector("#notification-panel");
+    const actionMessage = document.querySelector("#action-message");
+
+    function setSidebarOpen(open) {
+      sidebar.classList.toggle("open", open);
+      backdrop.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+      menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    }
+
+    function updateActiveNavigation() {
+      const currentHash = window.location.hash || "#dashboard";
+      sidebar.querySelectorAll("nav .nav-link").forEach((link) => {
+        const isCurrent = link.hash === currentHash;
+        link.classList.toggle("active", isCurrent);
+        if (isCurrent) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+    }
+
+    updateActiveNavigation();
+    window.addEventListener("hashchange", updateActiveNavigation);
+
+    menuToggle.addEventListener("click", () => setSidebarOpen(!sidebar.classList.contains("open")));
+    backdrop.addEventListener("click", () => setSidebarOpen(false));
+
+    sidebar.querySelectorAll("a[href^='#']").forEach((link) => {
+      link.addEventListener("click", () => {
+        sidebar.querySelectorAll(".nav-link").forEach((item) => {
+          item.classList.remove("active");
+          item.removeAttribute("aria-current");
+        });
+        link.classList.add("active");
+        link.setAttribute("aria-current", "page");
+        setSidebarOpen(false);
+      });
+    });
+
+    notificationsToggle.addEventListener("click", () => {
+      const open = notificationPanel.hidden;
+      notificationPanel.hidden = !open;
+      notificationsToggle.setAttribute("aria-expanded", String(open));
+    });
+
+    document.querySelector("#dashboard-search").addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLowerCase();
+      document.querySelectorAll("#registration-table tbody tr").forEach((row) => {
+        row.hidden = !row.dataset.search.includes(query);
+      });
+    });
+
+    document.querySelectorAll("[data-action]").forEach((button) => {
+      button.addEventListener("click", () => {
+        actionMessage.textContent = `${button.dataset.action} requires a connected hospital database.`;
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        notificationPanel.hidden = true;
+        notificationsToggle.setAttribute("aria-expanded", "false");
+        setSidebarOpen(false);
+      }
+    });
+  </script>
+</body>
+</html>

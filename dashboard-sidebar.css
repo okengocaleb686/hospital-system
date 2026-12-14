@@ -1,0 +1,499 @@
+html body .app-shell {
+  grid-template-columns: 202px minmax(0, 1fr);
+}
+
+html body .app-shell .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 17px 10px;
+  color: #fff;
+  background: linear-gradient(180deg, #08785c, #07543f);
+}
+
+html body .app-shell .sidebar[aria-label="Administration navigation"] {
+  background: linear-gradient(180deg, #2874d6, #174ea6);
+}
+
+html body .app-shell .sidebar .brand {
+  gap: 8px;
+  padding: 0 5px;
+}
+
+html body .app-shell .sidebar .brand-mark svg {
+  width: 36px;
+  height: 36px;
+}
+
+html body .app-shell .sidebar .brand-mark svg path:last-child {
+  fill: #07543f;
+}
+
+html body .app-shell .sidebar .brand-mark:not(:has(svg)) {
+  font-size: 0;
+}
+
+html body .app-shell .sidebar .brand-mark:not(:has(svg))::before {
+  width: 36px;
+  height: 36px;
+  display: block;
+  background: url("image/hms-sidebar-mark.svg") center / contain no-repeat;
+  content: "";
+}
+
+html body .app-shell .sidebar .profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: 22px 0 16px;
+  padding: 0 4px;
+  text-align: center;
+}
+
+html body .app-shell .sidebar nav {
+  width: 100%;
+}
+
+html body .app-shell .sidebar .avatar {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid rgba(255,255,255,.8);
+  border-radius: 50%;
+  color: #07543f;
+  background: #eefaf5;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+html body .app-shell .sidebar .profile-copy {
+  min-width: 0;
+  width: 100%;
+}
+
+html body .app-shell .sidebar .profile h2 {
+  overflow: hidden;
+  margin: 8px 0 3px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html body .app-shell .sidebar .profile p {
+  margin: 0;
+  color: #d3e2f5;
+  font-size: 9px;
+}
+
+html body .app-shell .sidebar .online {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #eff8ff;
+  font-size: 9px;
+}
+
+html body .app-shell .sidebar .online::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56d47a;
+  content: "";
+}
+
+html body .app-shell .sidebar .nav-list {
+  gap: 4px;
+}
+
+html body .app-shell .sidebar .nav-link {
+  min-height: 38px;
+  color: #e0eaf8;
+  font-size: 11px;
+}
+
+html body .app-shell .sidebar .nav-link svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+html body .app-shell .sidebar .nav-link:hover {
+  color: #fff;
+  background: rgba(255,255,255,.1);
+}
+
+html body .app-shell .sidebar .nav-link.active {
+  color: #fff;
+  background: #28a47c;
+  box-shadow: 0 5px 14px rgba(0,0,0,.12);
+}
+
+html body .app-shell .sidebar .nav-label {
+  min-width: 0;
+}
+
+html body .app-shell .sidebar .nav-section-title {
+  padding: 8px 9px 3px;
+  color: #aab8d5;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+html body .app-shell .sidebar .nav-count {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 12px;
+  color: #fff;
+  background: #e95959;
+  font-size: 9px;
+}
+
+html body .app-shell .sidebar .sidebar-bottom {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+html body .app-shell .sidebar .sidebar-divider {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html body .app-shell {
+    display: block;
+  }
+
+  html body .app-shell .sidebar {
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 245px;
+    height: 100vh;
+    height: 100dvh;
+    transform: translateX(-105%);
+    transition: transform .18s ease;
+  }
+
+  html body .app-shell .sidebar.open {
+    transform: translateX(0);
+  }
+
+  html body .app-shell .sidebar-backdrop {
+    position: fixed;
+    z-index: 25;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(12,30,50,.42);
+  }
+
+  html body .app-shell .sidebar-backdrop[hidden] {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) {
+  html body.doctor-messages,
+  html body.patient-messages {
+    grid-template-columns: 202px minmax(0, 1fr);
+  }
+
+  html body > .sidebar,
+  html body.doctor-messages > .sidebar,
+  html body.patient-messages > .sidebar {
+    width: 202px;
+    flex: 0 0 202px;
+  }
+}
+
+html body > .sidebar,
+html body.doctor-messages > .sidebar,
+html body.patient-messages > .sidebar {
+  overflow-y: auto;
+  padding: 17px 10px;
+  color: #fff;
+  background: linear-gradient(180deg, #121c40, #0c1737 72%, #101a3c);
+}
+
+html body > .sidebar .brand,
+html body.doctor-messages > .sidebar .brand,
+html body.patient-messages > .sidebar .brand {
+  gap: 8px;
+  padding: 0 5px;
+  color: #fff;
+}
+
+html body > .sidebar .brand-mark svg,
+html body.doctor-messages > .sidebar .brand-mark svg,
+html body.patient-messages > .sidebar .brand-mark svg {
+  width: 36px;
+  height: 36px;
+}
+
+html body > .sidebar .profile,
+html body.doctor-messages > .sidebar .profile,
+html body.patient-messages > .sidebar .profile {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+  margin: 20px 2px;
+  padding: 0 4px;
+  text-align: left;
+}
+
+html body > .sidebar .profile > .avatar,
+html body.doctor-messages > .sidebar .profile > .avatar,
+html body.patient-messages > .sidebar .profile > .avatar {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border: 2px solid rgba(255,255,255,.75);
+  color: #11427e;
+  background: #d9ecfc;
+  font-size: 12px;
+}
+
+html body > .sidebar .profile > h2,
+html body > .sidebar .profile > p,
+html body > .sidebar .profile > .online,
+html body > .sidebar .profile > div:last-child,
+html body.doctor-messages > .sidebar .profile > h2,
+html body.doctor-messages > .sidebar .profile > p,
+html body.doctor-messages > .sidebar .profile > .online,
+html body.doctor-messages > .sidebar .profile > div:last-child,
+html body.patient-messages > .sidebar .profile > h2,
+html body.patient-messages > .sidebar .profile > p,
+html body.patient-messages > .sidebar .profile > .online,
+html body.patient-messages > .sidebar .profile > div:last-child {
+  grid-column: 2;
+}
+
+html body > .sidebar .profile h2,
+html body.doctor-messages > .sidebar .profile h2,
+html body.patient-messages > .sidebar .profile h2 {
+  overflow: hidden;
+  margin: 0 0 3px;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html body > .sidebar .profile p,
+html body.doctor-messages > .sidebar .profile p,
+html body.patient-messages > .sidebar .profile p {
+  color: #d3e2f5;
+  font-size: 9px;
+}
+
+html body > .sidebar .online,
+html body.doctor-messages > .sidebar .online,
+html body.patient-messages > .sidebar .online {
+  margin-top: 5px;
+  color: #eff8ff;
+  font-size: 9px;
+}
+
+html body > .sidebar .online::before,
+html body.doctor-messages > .sidebar .online::before,
+html body.patient-messages > .sidebar .online::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56d47a;
+  content: "";
+}
+
+html body > .sidebar .nav-list,
+html body.doctor-messages > .sidebar .nav-list,
+html body.patient-messages > .sidebar .nav-list {
+  gap: 4px;
+}
+
+html body > .sidebar .nav-link,
+html body.doctor-messages > .sidebar .nav-link,
+html body.patient-messages > .sidebar .nav-link {
+  min-height: 38px;
+  color: #e0eaf8;
+  font-size: 11px;
+}
+
+html body > .sidebar .nav-link svg,
+html body.doctor-messages > .sidebar .nav-link svg,
+html body.patient-messages > .sidebar .nav-link svg {
+  width: 17px;
+  height: 17px;
+}
+
+html body > .sidebar .nav-link:hover,
+html body.doctor-messages > .sidebar .nav-link:hover,
+html body.patient-messages > .sidebar .nav-link:hover {
+  color: #fff;
+  background: rgba(255,255,255,.1);
+}
+
+html body > .sidebar .nav-link.active,
+html body.doctor-messages > .sidebar .nav-link.active,
+html body.patient-messages > .sidebar .nav-link.active {
+  color: #fff;
+  background: #2874d6;
+  box-shadow: 0 5px 14px rgba(20,66,133,.25);
+}
+
+html body > .sidebar .nav-section-title,
+html body.doctor-messages > .sidebar .nav-section-title,
+html body.patient-messages > .sidebar .nav-section-title {
+  padding: 8px 9px 3px;
+  color: #aab8d5;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+html body > .sidebar .nav-count,
+html body.doctor-messages > .sidebar .nav-count,
+html body.patient-messages > .sidebar .nav-count {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 12px;
+  color: #fff;
+  background: #e95959;
+  font-size: 9px;
+}
+
+html body > .sidebar .sidebar-bottom,
+html body.doctor-messages > .sidebar .sidebar-bottom,
+html body.patient-messages > .sidebar .sidebar-bottom {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+html body > .sidebar .sidebar-divider,
+html body.doctor-messages > .sidebar .sidebar-divider,
+html body.patient-messages > .sidebar .sidebar-divider {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  html body.patient-messages > .sidebar .profile,
+  html body.patient-messages > .sidebar .sidebar-bottom {
+    display: none;
+  }
+
+  html body.patient-messages > .sidebar .nav-list {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  html body.patient-messages > .sidebar .nav-link {
+    white-space: nowrap;
+  }
+}
+
+html body[data-user-role="admin"] .app-shell {
+  --dashboard-accent: #c2410c;
+  --dashboard-accent-strong: #9a3412;
+  --dashboard-tint: #fff1e8;
+  --dashboard-sidebar-top: #334155;
+  --dashboard-sidebar-bottom: #172033;
+  --dashboard-accent-shadow: rgba(194, 65, 12, .24);
+}
+
+html body[data-user-role="doctor"] .app-shell {
+  --dashboard-accent: #047857;
+  --dashboard-accent-strong: #065f46;
+  --dashboard-tint: #e8f7f1;
+  --dashboard-sidebar-top: #08785c;
+  --dashboard-sidebar-bottom: #064333;
+  --dashboard-accent-shadow: rgba(4, 120, 87, .24);
+}
+
+html body[data-user-role="nurse"] .app-shell {
+  --dashboard-accent: #1d4ed8;
+  --dashboard-accent-strong: #1e40af;
+  --dashboard-tint: #eaf2ff;
+  --dashboard-sidebar-top: #1e40af;
+  --dashboard-sidebar-bottom: #172554;
+  --dashboard-accent-shadow: rgba(29, 78, 216, .24);
+}
+
+html body[data-user-role="staff"] .app-shell {
+  --dashboard-accent: #6d28d9;
+  --dashboard-accent-strong: #5b21b6;
+  --dashboard-tint: #f2edfb;
+  --dashboard-sidebar-top: #6d28d9;
+  --dashboard-sidebar-bottom: #3b0764;
+  --dashboard-accent-shadow: rgba(109, 40, 217, .24);
+}
+
+html body[data-user-role="patient"] .app-shell {
+  --dashboard-accent: #be123c;
+  --dashboard-accent-strong: #9f1239;
+  --dashboard-tint: #fff0f4;
+  --dashboard-sidebar-top: #9f1239;
+  --dashboard-sidebar-bottom: #4c0519;
+  --dashboard-accent-shadow: rgba(190, 18, 60, .24);
+}
+
+html body[data-user-role] .app-shell {
+  --blue: var(--dashboard-accent);
+  --blue-dark: var(--dashboard-accent-strong);
+  --green: var(--dashboard-accent);
+}
+
+html body[data-user-role] .app-shell .sidebar {
+  background: linear-gradient(180deg, var(--dashboard-sidebar-top), var(--dashboard-sidebar-bottom));
+}
+
+html body[data-user-role] .app-shell .sidebar .brand-mark svg path:last-child {
+  fill: var(--dashboard-sidebar-bottom);
+}
+
+html body[data-user-role] .app-shell .sidebar .avatar {
+  color: var(--dashboard-accent-strong);
+  background: var(--dashboard-tint);
+}
+
+html body[data-user-role] .app-shell .sidebar .nav-link.active {
+  background: var(--dashboard-accent);
+  box-shadow: 0 5px 14px var(--dashboard-accent-shadow);
+}
+
+html body[data-user-role] .app-shell .welcome-copy h1,
+html body[data-user-role] .app-shell .topbar-button:hover,
+html body[data-user-role] .app-shell .summary-icon,
+html body[data-user-role] .app-shell .summary-link,
+html body[data-user-role] .app-shell .panel-link,
+html body[data-user-role] .app-shell .panel-title svg,
+html body[data-user-role] .app-shell .schedule-time,
+html body[data-user-role] .app-shell .medication-icon,
+html body[data-user-role] .app-shell .patient-initials,
+html body[data-user-role] .app-shell .message-avatar {
+  color: var(--dashboard-accent-strong);
+}
+
+html body[data-user-role] .app-shell .topbar-button:hover,
+html body[data-user-role] .app-shell .summary-icon,
+html body[data-user-role] .app-shell .patient-initials,
+html body[data-user-role] .app-shell .message-avatar {
+  background: var(--dashboard-tint);
+}
+
+html body[data-user-role] .app-shell .timeline-dot {
+  border-color: var(--dashboard-accent);
+}
